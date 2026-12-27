@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+mlflow.db
+mlruns/
+.dvc/cache/
+logs/*.jsonl
+reports/*
+!reports/.gitkeep
+.DS_Store
+/recovery

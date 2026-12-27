@@ -1,0 +1,11 @@
+stages:
+  restore_artifacts:
+    cmd: python scripts/restore_artifacts.py
+    deps:
+      - scripts/restore_artifacts.py
+      - recovery
+    outs:
+      - artifacts/credit_default_model.joblib
+      - artifacts/model_metadata.json
+      - artifacts/reference_data.csv
+      - data/processed/test_data.csv

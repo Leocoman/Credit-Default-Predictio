@@ -1,0 +1,10 @@
+.git
+.dvc
+.venv
+__pycache__
+mlruns
+mlflow.db
+data
+reports
+logs
+*.ipynb
