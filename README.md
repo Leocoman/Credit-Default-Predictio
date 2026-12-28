@@ -1,170 +1,751 @@
-# Credit Default MLOps — VS Code project
+# Credit Default Prediction — MLOps Pipeline
 
-Projeto end-to-end de previsão de incumprimento de cartão de crédito, baseado no notebook original fornecido. O treino usa o dataset **UCI Default of Credit Card Clients**, `RandomOverSampler` dentro de `imblearn Pipeline` e `RandomForestClassifier` otimizado com `RandomizedSearchCV`.
+**Полноценный MLOps-проект для прогнозирования вероятности невыполнения обязательств по кредитной карте.**
 
-## 1. Requisitos
+## 1. Описание проекта
 
-- Windows 10/11
-- Python 3.11
-- VS Code
-- Docker Desktop (para API + Prometheus + Grafana)
-- Git e DVC
+Данный проект представляет собой MLOps-платформу для автоматизированного прогнозирования кредитного дефолта с использованием методов машинного обучения.
 
-## 2. Abrir no VS Code e criar o ambiente
+Основная цель проекта — не только обучить ML-модель, но и организовать полный жизненный цикл модели: от подготовки данных и обучения до развертывания, мониторинга, обнаружения Data Drift, сбора обратной связи и контролируемого переобучения.
 
-1. Extrai o ZIP.
-2. Abre a pasta `Credit_Default_MLOps` no VS Code.
-3. Abre Terminal → New Terminal (PowerShell).
+В качестве исходной модели используется Random Forest, разработанный в рамках предыдущего домашнего задания (ДЗ 1).
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+### Основные возможности
+
+- Прогнозирование вероятности кредитного дефолта.
+- Версионирование данных и ML-пайплайна с помощью DVC.
+- Экспериментирование и логирование с помощью MLflow.
+- Контейнеризация модели с помощью Docker.
+- Развертывание REST API на FastAPI.
+- Мониторинг API через Prometheus.
+- Визуализация метрик в Grafana.
+- Обнаружение Data Drift с помощью Population Stability Index (PSI).
+- Сбор обратной связи и оценка качества прогнозов.
+- Контролируемое переобучение, проверка кандидата и возможность отката модели.
+
+---
+
+## 2. Используемые технологии
+
+| Компонент | Технологии |
+|---|---|
+| Язык программирования | Python 3.11 |
+| Машинное обучение | Scikit-learn, Imbalanced-learn |
+| Модель | Random Forest Classifier |
+| Обработка данных | Pandas, NumPy |
+| Сериализация модели | Joblib |
+| API | FastAPI, Uvicorn |
+| Эксперименты | MLflow |
+| Версионирование | DVC |
+| Контейнеризация | Docker |
+| Оркестрация контейнеров | Docker Compose |
+| Мониторинг | Prometheus |
+| Визуализация | Grafana |
+| Обнаружение Data Drift | PSI |
+| Формат логирования | JSONL |
+
+---
+
+## 3. Архитектура проекта
+
+Общая архитектура системы состоит из следующих компонентов:
+
+```text
+                    DATASET
+                       |
+                       v
+              DATA PREPROCESSING
+                       |
+                       v
+                RANDOM FOREST
+                       |
+              +--------+--------+
+              |                 |
+              v                 v
+             DVC              MLflow
+              |                 |
+              +--------+--------+
+                       |
+                       v
+                 SAVED MODEL
+                       |
+                       v
+                 DOCKER IMAGE
+                       |
+                       v
+                 FASTAPI SERVICE
+                  localhost:8006
+                       |
+             +---------+---------+
+             |         |         |
+             v         v         v
+          Predict   Feedback   Logs
+             |         |         |
+             +---------+---------+
+                       |
+             +---------+---------+
+             |                   |
+             v                   v
+          Prometheus          JSONL Logs
+             |
+             v
+           Grafana
+             |
+             v
+       MONITORING DASHBOARD
+
+             DATA DRIFT
+                  |
+                  v
+          RETRAINING POLICY
+                  |
+                  v
+           CANDIDATE MODEL
+                  |
+                  v
+         MODEL EVALUATION
+                  |
+             +----+----+
+             |         |
+           APPROVE   REJECT
+             |         |
+             v         v
+          PROMOTE    KEEP CURRENT
+             |
+             v
+          BACKUP /
+          ROLLBACK
 ```
 
-Se o PowerShell bloquear a ativação:
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
+---
+
+## 4. Структура проекта
+
+Основные директории и файлы:
+
+```text
+Credit_Default_MLOps/
+│
+├── app/
+│   └── main.py
+│
+├── artifacts/
+│   ├── credit_default_model.joblib
+│   ├── model_metadata.json
+│   └── reference_data.csv
+│
+├── data/
+│   ├── raw/
+│   └── processed/
+│       └── test_data.csv
+│
+├── scripts/
+│   ├── train.py
+│   ├── evaluate.py
+│   ├── log_mlflow.py
+│   ├── prepare_retraining_data.py
+│   ├── evaluate_feedback.py
+│   ├── retrain_candidate.py
+│   ├── promote_candidate.py
+│   └── rollback_model.py
+│
+├── monitoring/
+│   ├── data_drift.py
+│   ├── retraining_policy.json
+│   ├── prometheus/
+│   └── grafana/
+│
+├── reports/
+│   ├── final_metrics.json
+│   ├── data_drift_latest.json
+│   ├── data_drift_features.csv
+│   └── feedback_metrics.json
+│
+├── logs/
+│   ├── predictions.jsonl
+│   └── feedback.jsonl
+│
+├── docker-compose.yml
+├── Dockerfile
+├── dvc.yaml
+├── dvc.lock
+├── requirements.txt
+└── README.md
 ```
 
-## 3. Reproduzir o treino original (agora incluído)
+---
 
-O notebook fornecido confirma o fluxo completo: 30.000 registos, remoção de ID, tratamento de `EDUCATION`/`MARRIAGE`, imputação e normalização numéricas, One-Hot Encoding, Random Over-Sampling apenas nos folds de treino, split estratificado 80/20, comparação de três modelos e otimização do Random Forest com 5-fold CV.
+## 5. Требование 1 — Использование модели из ДЗ 1
 
-Executa:
+В проекте используется модель Random Forest Classifier из предыдущего домашнего задания.
 
-```powershell
-python scripts/download_data.py
-python scripts/train.py
-```
+Для подготовки данных применяется предварительная обработка признаков и RandomOverSampler для балансировки классов в обучающей выборке.
 
-O dataset bruto é descarregado do UCI para `data/raw/`. O script de treino recria o modelo e atualiza:
-- `artifacts/credit_default_model.joblib`
-- `artifacts/model_metadata.json`
-- `artifacts/reference_data.csv`
-- `artifacts/cv_model_comparison.csv`
-- `artifacts/feature_importance.csv`
-- `data/processed/test_data.csv`
+### Набор данных
 
-A pesquisa aleatória executa 12 configurações × 5 folds, por isso pode demorar. Pequenas diferenças nas métricas podem ocorrer entre versões/ambientes; usa o notebook original como referência dos resultados reportados.
+Используется датасет **Default of Credit Card Clients**.
 
-### Resultados de referência do notebook
+Целевая переменная:
 
-| Métrica | Valor |
-|---|---:|
-| Melhor CV ROC-AUC | 0.7803 |
-| Test ROC-AUC | 0.7735 |
-| Accuracy | 0.7783 |
-| Precision (classe 1) | 0.4991 |
-| Recall (classe 1) | 0.5953 |
-| F1 (classe 1) | 0.5430 |
+`default payment next month`
 
-Parâmetros selecionados no notebook: `n_estimators=300`, `max_depth=8`, `min_samples_split=2`, `min_samples_leaf=4`, `max_features=sqrt`.
+Значения:
+- `0` — отсутствие дефолта;
+- `1` — наличие дефолта.
 
-## 4. Validar e avaliar os artefactos
+Модель использует 23 признака, включая:
 
-```powershell
-python scripts/validate_artifacts.py
+- LIMIT_BAL;
+- SEX;
+- EDUCATION;
+- MARRIAGE;
+- AGE;
+- PAY_0 — PAY_6;
+- BILL_AMT1 — BILL_AMT6;
+- PAY_AMT1 — PAY_AMT6.
+
+Исходный алгоритм сохранен в виде сериализованного ML-пайплайна:
+
+`artifacts/credit_default_model.joblib`
+
+---
+
+## 6. Требование 2 — Фиксация и оценка финальных метрик
+
+Для оценки модели используется отдельная тестовая выборка из 6000 наблюдений.
+
+Оценка выполняется с помощью скрипта:
+
+```cmd
 python scripts/evaluate.py
 ```
 
-As métricas recalculadas são guardadas em `reports/metrics.json`.
+Результат сохраняется в:
 
-## 5. Executar a API localmente
+`reports/final_metrics.json`
 
-```powershell
-uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
-```
+### Финальные метрики модели
 
-Endpoints:
-- http://127.0.0.1:8000/health
-- http://127.0.0.1:8000/schema
-- http://127.0.0.1:8000/docs
-- http://127.0.0.1:8000/metrics
+| Метрика | Значение |
+|---|---:|
+| Accuracy | 0.7783 |
+| Precision | 0.4991 |
+| Recall | 0.5953 |
+| F1-score | 0.5430 |
+| ROC-AUC | 0.7735 |
 
-### Enviar uma previsão
+Количество тестовых наблюдений: **6000**.
 
-```python
-import pandas as pd
-import requests
+Количество признаков: **23**.
 
-frame = pd.read_csv("data/processed/test_data.csv")
-target = "default payment next month"
-row = frame.drop(columns=[target]).iloc[0].to_dict()
-payload = {"features": {key: float(value) for key, value in row.items()}}
-response = requests.post("http://127.0.0.1:8000/predict", json=payload, timeout=30)
-print(response.status_code, response.json())
-```
+### Интерпретация
 
-Cada previsão é registada em `logs/predictions.jsonl`.
+ROC-AUC = 0.7735 показывает, что модель обладает способностью различать клиентов с дефолтом и без дефолта лучше случайного классификатора.
 
-## 6. MLflow
+Recall = 0.5953 показывает, что модель обнаруживает около 59.53% фактических случаев дефолта.
 
-Noutro terminal, com o ambiente ativado:
+Precision = 0.4991 означает, что примерно половина положительных прогнозов соответствует реальным случаям дефолта.
 
-```powershell
-python scripts/log_mlflow.py
-mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
-```
+Полученные результаты используются как базовый ориентир для последующего мониторинга и сравнения кандидатов на переобучение.
 
-Abre http://127.0.0.1:5000. O script regista parâmetros, métricas, metadados, dados e modelo. A lista `skops_trusted_types` deve ser usada apenas para este artefacto de origem confiável.
+---
 
-## 7. DVC — pipeline de dados e treino
+## 7. Требование 3 — Версионирование данных с помощью DVC
 
-```powershell
-git init
-dvc init
-dvc repro
+Для управления версиями данных и воспроизводимости ML-пайплайна используется DVC.
+
+В проекте организованы следующие этапы:
+
+1. Обучение модели.
+2. Оценка модели.
+
+Основные файлы:
+
+- `dvc.yaml` — описание этапов пайплайна;
+- `dvc.lock` — зафиксированные зависимости и результаты выполнения;
+- `.dvc/` — служебные данные DVC.
+
+### Основные команды
+
+Проверка состояния:
+
+```cmd
 dvc status
 ```
 
-O `dvc.yaml` contém duas etapas: `download_data` (obtém o XLS original do UCI) e `train` (reproduz preparação, comparação, tuning, avaliação e gravação dos artefactos). Depois, versiona o projeto:
+Запуск только этапа оценки:
 
-```powershell
-git add .
-git commit -m "Add reproducible credit default ML pipeline"
+```cmd
+dvc repro --single-item evaluate
 ```
 
-## 8. Docker + Prometheus + Grafana
+Просмотр сохраненных метрик:
 
-Com Docker Desktop aberto:
+```cmd
+dvc metrics show
+```
 
-```powershell
-docker compose up --build -d
+DVC позволяет отслеживать изменения зависимостей, артефактов и результатов оценки.
+
+Важно: тестовая выборка используется для оценки качества модели и не применяется для обучения.
+
+---
+
+## 8. Требование 4 — Экспериментирование и логирование с MLflow
+
+Для отслеживания экспериментов используется MLflow.
+
+Скрипт:
+
+```cmd
+python scripts/log_mlflow.py
+```
+
+В MLflow регистрируются:
+
+- параметры модели;
+- Accuracy;
+- Precision;
+- Recall;
+- F1-score;
+- ROC-AUC;
+- артефакты модели;
+- результаты оценки.
+
+Название эксперимента:
+
+`Credit-Default-Prediction`
+
+Для хранения информации используется SQLite backend.
+
+### Запуск интерфейса MLflow
+
+```cmd
+mlflow server --backend-store-uri sqlite:///C:/Users/leona/Downloads/Credit_Default_MLOps_VSCode_Atualizado/Credit_Default_MLOps/mlflow.db --host 127.0.0.1 --port 5000
+```
+
+Веб-интерфейс:
+
+http://localhost:5000
+
+MLflow обеспечивает возможность сравнения экспериментов и сохранения истории результатов.
+
+---
+
+## 9. Требования 5 и 6 — Docker и развертывание модели как сервиса
+
+Модель интегрирована с REST API на FastAPI и упакована в Docker-контейнер.
+
+Используется Docker Compose для запуска основных сервисов.
+
+### Запуск проекта
+
+Из корневой директории:
+
+```cmd
+docker compose build
+docker compose up -d
+```
+
+Проверка контейнеров:
+
+```cmd
 docker compose ps
 ```
 
-- API: http://localhost:8000/docs
-- Prometheus: http://localhost:9090
-- Grafana: http://localhost:3000 (login inicial `admin` / `admin`; altera a password no primeiro acesso)
+### Доступные сервисы
 
-No Grafana, adiciona uma fonte Prometheus com URL `http://prometheus:9090`, depois cria um dashboard com as métricas `http_request_duration_seconds_*` e `http_requests_total` (os nomes podem variar com a versão do instrumentator).
+| Сервис | Адрес |
+|---|---|
+| FastAPI | http://localhost:8006 |
+| Swagger UI | http://localhost:8006/docs |
+| Prometheus | http://localhost:9090 |
+| Grafana | http://localhost:3000 |
+| MLflow | http://localhost:5000 |
 
-Parar os serviços:
-```powershell
-docker compose down
+MLflow запускается отдельной командой, если не настроен как сервис Docker Compose.
+
+### Основные API endpoints
+
+| Endpoint | Метод | Назначение |
+|---|---|---|
+| `/` | GET | Информация о сервисе |
+| `/health` | GET | Проверка состояния API |
+| `/schema` | GET | Схема входных признаков |
+| `/predict` | POST | Получение прогноза |
+| `/feedback` | POST | Отправка обратной связи |
+| `/feedback/stats` | GET | Статистика обратной связи |
+| `/metrics` | GET | Метрики Prometheus |
+
+### Пример запроса
+
+```json
+{
+  "features": {
+    "LIMIT_BAL": 20000,
+    "SEX": 2,
+    "EDUCATION": 2,
+    "MARRIAGE": 1,
+    "AGE": 24,
+    "PAY_0": 2,
+    "PAY_2": 2,
+    "PAY_3": 0,
+    "PAY_4": 0,
+    "PAY_5": 0,
+    "PAY_6": 0,
+    "BILL_AMT1": 3913,
+    "BILL_AMT2": 3102,
+    "BILL_AMT3": 689,
+    "BILL_AMT4": 0,
+    "BILL_AMT5": 0,
+    "BILL_AMT6": 0,
+    "PAY_AMT1": 0,
+    "PAY_AMT2": 689,
+    "PAY_AMT3": 0,
+    "PAY_AMT4": 0,
+    "PAY_AMT5": 0,
+    "PAY_AMT6": 0
+  }
+}
 ```
 
-## 9. Logs e Data Drift
+Запрос отправляется на:
 
-Após pelo menos 20 previsões:
-```powershell
+`POST http://localhost:8006/predict`
+
+API возвращает результат классификации и вероятности классов.
+
+---
+
+## 10. Требование 7 — Мониторинг и обнаружение Data Drift
+
+Для мониторинга системы используются Prometheus и Grafana.
+
+### Prometheus
+
+Prometheus собирает метрики API, включая:
+
+- количество HTTP-запросов;
+- частоту запросов;
+- количество ошибок;
+- задержку обработки запросов.
+
+Адрес:
+
+http://localhost:9090
+
+### Grafana
+
+Grafana используется для визуализации состояния API.
+
+В dashboard представлены:
+
+- Total HTTP Requests;
+- Requests/sec;
+- HTTP Error Rate;
+- API Latency P95;
+- CPU Usage;
+- Memory Usage.
+
+Адрес:
+
+http://localhost:3000
+
+### Логирование прогнозов
+
+Каждый запрос на прогноз записывается в:
+
+`logs/predictions.jsonl`
+
+Лог содержит идентификатор прогноза, входные признаки, результат и временную метку.
+
+### Обратная связь
+
+После получения фактического результата можно отправить обратную связь через endpoint:
+
+`POST /feedback`
+
+Обратная связь связывается с исходным прогнозом через `prediction_id`.
+
+Результаты сохраняются в:
+
+`logs/feedback.jsonl`
+
+Повторная отправка обратной связи для одного прогноза предотвращается проверкой идентификатора.
+
+### Data Drift
+
+Для обнаружения изменений распределения входных данных реализован скрипт:
+
+```cmd
 python monitoring/data_drift.py
 ```
 
-O relatório HTML é criado em `reports/data_drift_report.html`. O script compara features recebidas pela API com a distribuição de referência em `artifacts/reference_data.csv`.
+Используется метрика Population Stability Index (PSI).
 
-## 10. Condições de re-treino e feedback
+Приняты следующие пороговые значения:
 
-Considerar re-treino quando:
-- o data drift é sinalizado em várias janelas consecutivas;
-- existe um volume mínimo de novos dados com rótulos reais (o resultado do incumprimento só fica conhecido depois);
-- ROC-AUC, Recall ou F1 em dados recentes descem abaixo dos limites definidos pela equipa.
+| PSI | Интерпретация |
+|---|---|
+| PSI < 0.1 | Стабильное распределение |
+| 0.1 ≤ PSI < 0.2 | Предупреждение |
+| PSI ≥ 0.2 | Значительный drift |
 
-O feedback deve guardar features, previsão, probabilidade, timestamp e, quando disponível, o rótulo real posterior. O novo candidato deve ser treinado com dados atualizados, avaliado num holdout temporal e comparado com o modelo em produção. Promover apenas se cumprir os critérios; manter o modelo anterior para rollback.
+Если доля признаков со значительным drift достигает 20% или более, система фиксирует общий статус обнаружения Data Drift.
 
-## 11. Limitações
+Минимальное количество текущих наблюдений для анализа — 30.
 
-O conjunto UCI é histórico e refere-se a clientes de cartão de crédito em Taiwan. Os resultados são académicos; não constituem política de crédito pronta para uso real. Os valores de receita/perda do notebook são cenários ilustrativos. Antes de qualquer aplicação real seriam necessárias validação temporal, calibração de probabilidades, avaliação de fairness, revisão regulatória e monitorização contínua.
+### Результат тестирования Data Drift
+
+В одном из тестовых запусков получен следующий результат:
+
+| Показатель | Значение |
+|---|---:|
+| Reference rows | 24000 |
+| Current rows | 31 |
+| Total features | 23 |
+| Drifted features | 23 |
+| Drift share | 100% |
+| Status | DRIFT_DETECTED |
+
+Результат сохранен в:
+
+- `reports/data_drift_latest.json`;
+- `reports/data_drift_features.csv`.
+
+**Важное ограничение:** данный результат получен на небольшой тестовой выборке, сформированной во время проверки API. Он подтверждает работу механизма обнаружения drift, но сам по себе не доказывает реальное изменение распределения клиентской популяции или ухудшение качества модели.
+
+---
+
+## 11. Требование 8 — Переобучение модели и обратная связь
+
+В проекте реализован контролируемый процесс переобучения модели.
+
+Цель — не заменять текущую модель автоматически при обнаружении Data Drift, а сначала собрать достаточное количество размеченных данных и проверить качество нового кандидата.
+
+### Этап 1. Подготовка данных
+
+Скрипт:
+
+```cmd
+python scripts/prepare_retraining_data.py
+```
+
+Объединяет данные прогнозов и обратной связи, формируя набор новых размеченных наблюдений.
+
+### Этап 2. Оценка обратной связи
+
+```cmd
+python scripts/evaluate_feedback.py
+```
+
+Вычисляются метрики качества на доступных размеченных данных.
+
+### Этап 3. Политика переобучения
+
+Основные ограничения определены в:
+
+`monitoring/retraining_policy.json`
+
+Текущая политика:
+
+| Условие | Минимальное значение |
+|---|---:|
+| Общее количество размеченных записей | 1000 |
+| Примеров первого класса | 200 |
+| Примеров второго класса | 200 |
+| Количество классов | 2 |
+
+Дополнительно применяются ограничения на допустимое ухудшение качества:
+
+- ROC-AUC: не более 0.01;
+- Recall: не более 0.03;
+- F1-score: не более 0.02.
+
+### Этап 4. Обучение кандидата
+
+```cmd
+python scripts/retrain_candidate.py
+```
+
+Скрипт проверяет достаточность размеченных данных и обучает отдельную модель-кандидат.
+
+Кандидат сравнивается с текущей моделью на фиксированной тестовой выборке.
+
+Если данных недостаточно, обучение блокируется.
+
+### Этап 5. Продвижение модели
+
+После успешного прохождения проверок и ручного подтверждения можно выполнить:
+
+```cmd
+python scripts/promote_candidate.py --approve
+```
+
+Перед заменой текущей модели создается резервная копия.
+
+### Этап 6. Откат модели
+
+Если после развертывания новой версии обнаружены проблемы, предусмотрен механизм восстановления предыдущей версии:
+
+```cmd
+python scripts/rollback_model.py --confirm
+```
+
+После замены модели API необходимо перезапустить:
+
+```cmd
+docker compose restart api
+```
+
+### Текущий статус переобучения
+
+На этапе тестирования было установлено, что количество доступных размеченных наблюдений недостаточно для запуска полноценного переобучения.
+
+Поэтому обучение кандидата блокируется согласно установленной политике.
+
+Это ожидаемое поведение системы: модель не должна заменяться на основании недостаточного количества данных.
+
+Для реального переобучения необходимо накопить не менее 1000 размеченных наблюдений с соблюдением минимального количества примеров каждого класса.
+
+**Таким образом, процесс переобучения реализован как контролируемый сценарий, но успешное обучение и продвижение нового кандидата требуют поступления достаточного количества реальных данных.**
+
+---
+
+## 12. Установка и запуск проекта
+
+### Предварительные требования
+
+Необходимо установить:
+
+- Python 3.11;
+- Git;
+- Docker Desktop;
+- Docker Compose.
+
+### Шаг 1. Клонирование репозитория
+
+```cmd
+git clone <GITHUB_REPOSITORY_URL>
+cd Credit_Default_MLOps
+```
+
+### Шаг 2. Создание виртуального окружения
+
+```cmd
+python -m venv venv
+```
+
+Активация:
+
+```cmd
+venv\Scripts\activate
+```
+
+### Шаг 3. Установка зависимостей
+
+```cmd
+pip install -r requirements.txt
+```
+
+### Шаг 4. Запуск Docker
+
+```cmd
+docker compose build
+docker compose up -d
+```
+
+### Шаг 5. Проверка API
+
+```cmd
+curl http://localhost:8006/health
+```
+
+### Шаг 6. Запуск MLflow
+
+```cmd
+mlflow server --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+```
+
+### Шаг 7. Проверка DVC
+
+```cmd
+dvc status
+dvc metrics show
+```
+
+---
+
+## 13. Безопасность и надежность
+
+В проекте предусмотрены следующие механизмы:
+
+- проверка входных признаков API;
+- проверка идентификаторов прогнозов при получении обратной связи;
+- предотвращение повторного использования одного feedback;
+- сохранение логов между перезапусками контейнера через Docker volume;
+- резервное копирование модели перед продвижением кандидата;
+- проверка качества кандидата перед заменой production-модели;
+- возможность восстановления предыдущей версии модели.
+
+---
+
+## 14. Ограничения проекта
+
+Несмотря на реализованные компоненты, существуют ограничения, которые необходимо учитывать:
+
+1. Качество модели зависит от исходного набора данных и выбранных признаков.
+2. Маленькая текущая выборка может давать нестабильные оценки PSI.
+3. Data Drift не обязательно означает ухудшение качества модели.
+4. Для оценки реального качества новых прогнозов необходимы фактические метки клиентов.
+5. Переобучение блокируется при недостаточном количестве размеченных наблюдений.
+6. Продвижение новой модели требует ручного подтверждения.
+7. Для полноценной эксплуатации необходимо продолжать сбор реальных данных и контролировать качество модели на новых выборках.
+
+---
+
+## 15. Заключение
+
+В рамках проекта разработан MLOps-пайплайн для прогнозирования кредитного дефолта.
+
+Реализованы основные этапы жизненного цикла ML-модели:
+
+- обучение и оценка модели;
+- версионирование данных и экспериментов;
+- контейнеризация и развертывание REST API;
+- мониторинг инфраструктуры и запросов;
+- обнаружение изменений распределения входных данных;
+- сбор обратной связи;
+- подготовка контролируемого переобучения;
+- проверка, продвижение и откат модели.
+
+Проект демонстрирует применение принципов MLOps для создания воспроизводимой, наблюдаемой и управляемой системы машинного обучения.
+
+**Основной результат:** создана инфраструктура, позволяющая не только получать прогнозы кредитного дефолта, но и контролировать состояние модели на протяжении ее жизненного цикла.
+
+---
+
+## 16. Скриншоты для демонстрации проекта
+
+Для полной демонстрации рекомендуется добавить в репозиторий папку `docs/screenshots/` со следующими изображениями:
+
+| Скриншот | Что демонстрирует |
+|---|---|
+| `01_api_swagger.png` | REST API и доступные endpoints |
+| `02_prediction.png` | Пример прогноза |
+| `03_dvc.png` | DVC pipeline и метрики |
+| `04_mlflow.png` | Эксперимент и зарегистрированные метрики |
+| `05_docker.png` | Работающие контейнеры |
+| `06_prometheus.png` | Состояние Prometheus Targets |
+| `07_grafana.png` | Dashboard мониторинга |
+| `08_data_drift.png` | Результат анализа Data Drift |
+| `09_feedback.png` | Пример обратной связи |
+| `10_retraining_policy.png` | Политика контролируемого переобучения |
+
+
+
+---
+
+**Автор:** [Комендала Леонарду]
+**Проект:** Credit Default Prediction — MLOps Pipeline  
+**Год:** 2026
