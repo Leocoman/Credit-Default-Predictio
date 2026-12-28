@@ -29,3 +29,27 @@ stages:
       hash: md5
       md5: a394f44ab2ea968118be9c638d5964d6
       size: 564043
+  evaluate:
+    cmd: python scripts/evaluate.py
+    deps:
+    - path: artifacts/credit_default_model.joblib
+      hash: md5
+      md5: 215d1fd88c41749df691f6c43c4bb93f
+      size: 8688903
+    - path: artifacts/model_metadata.json
+      hash: md5
+      md5: eb88871cc75866997aba20cdc1830be2
+      size: 825
+    - path: data/processed/test_data.csv
+      hash: md5
+      md5: a394f44ab2ea968118be9c638d5964d6
+      size: 564043
+    - path: scripts/evaluate.py
+      hash: md5
+      md5: 16d9c5aae28feb4545b82e219167b3b4
+      size: 5879
+    outs:
+    - path: reports/final_metrics.json
+      hash: md5
+      md5: 419b9139cddef0aa0bd7bb446232c408
+      size: 450

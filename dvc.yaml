@@ -1,11 +1,23 @@
+
 stages:
-  restore_artifacts:
-    cmd: python scripts/restore_artifacts.py
+  train:
+    cmd: python scripts/train.py
     deps:
-      - scripts/restore_artifacts.py
-      - recovery
+      - scripts/train.py
+      - data/raw/default of credit card clients.xls
     outs:
       - artifacts/credit_default_model.joblib
       - artifacts/model_metadata.json
       - artifacts/reference_data.csv
       - data/processed/test_data.csv
+
+  evaluate:
+    cmd: python scripts/evaluate.py
+    deps:
+      - scripts/evaluate.py
+      - artifacts/credit_default_model.joblib
+      - artifacts/model_metadata.json
+      - data/processed/test_data.csv
+    metrics:
+      - reports/final_metrics.json:
+          cache: false
