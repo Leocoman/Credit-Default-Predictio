@@ -727,20 +727,87 @@ dvc metrics show
 
 ## 16. Скриншоты для демонстрации проекта
 
-Для полной демонстрации рекомендуется добавить в репозиторий папку `docs/screenshots/` со следующими изображениями:
+### 1. REST API — Swagger UI
 
-| Скриншот | Что демонстрирует |
-|---|---|
-| `01_api_swagger.png` | REST API и доступные endpoints |
-| `02_prediction.png` | Пример прогноза |
-| `03_dvc.png` | DVC pipeline и метрики |
-| `04_mlflow.png` | Эксперимент и зарегистрированные метрики |
-| `05_docker.png` | Работающие контейнеры |
-| `06_prometheus.png` | Состояние Prometheus Targets |
-| `07_grafana.png` | Dashboard мониторинга |
-| `08_data_drift.png` | Результат анализа Data Drift |
-| `09_feedback.png` | Пример обратной связи |
-| `10_retraining_policy.png` | Политика контролируемого переобучения |
+Демонстрация REST API и доступных endpoints.
+
+```markdown
+![REST API Swagger](docs/screenshots/01_api_swagger.png)
+```
+
+### 2. Пример предсказания
+
+Пример работы модели машинного обучения для прогнозирования кредитного дефолта.
+
+```markdown
+![Prediction](docs/screenshots/02_prediction.png)
+```
+
+### 3. Версионирование данных с DVC
+
+DVC pipeline и отслеживание метрик модели.
+
+```markdown
+![DVC Pipeline](docs/screenshots/03_dvc.png)
+```
+
+### 4. Эксперименты MLflow
+
+Эксперименты и зарегистрированные метрики модели.
+
+```markdown
+![MLflow](docs/screenshots/04_mlflow.png)
+```
+
+### 5. Контейнеризация Docker
+
+Демонстрация работающих Docker-контейнеров.
+
+```markdown
+![Docker](docs/screenshots/05_docker.png)
+```
+
+### 6. Мониторинг Prometheus
+
+Состояние Prometheus Targets.
+
+```markdown
+![Prometheus](docs/screenshots/06_prometheus.png)
+```
+
+### 7. Dashboard Grafana
+
+Мониторинг запросов, ошибок, задержек API и ресурсов системы.
+
+```markdown
+![Grafana Dashboard](docs/screenshots/07_grafana.png)
+```
+
+### 8. Мониторинг Data Drift
+
+Результаты анализа изменений распределения данных.
+
+```markdown
+![Data Drift](docs/screenshots/08_data_drift.png)
+```
+
+### 9. Feedback API
+
+Пример отправки обратной связи о результатах предсказания.
+
+```markdown
+![Feedback API](docs/screenshots/09_feedback.png)
+```
+
+### 10. Политика повторного обучения модели
+
+Проверка условий и критериев контролируемого переобучения модели.
+
+```markdown
+![Retraining Policy](docs/screenshots/10_retraining_policy.png)
+```
+
+
 
 
 
