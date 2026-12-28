@@ -1,52 +1,114 @@
-import json
+
 from pathlib import Path
-import joblib
+import json
+import logging
+
 import mlflow
-import mlflow.sklearn
-import pandas as pd
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
+
 
 ROOT = Path(__file__).resolve().parents[1]
-ART = ROOT / "artifacts"
-TEST = ROOT / "data/processed/test_data.csv"
-metadata = json.loads((ART / "model_metadata.json").read_text(encoding="utf-8"))
-model = joblib.load(ART / "credit_default_model.joblib")
-df = pd.read_csv(TEST)
-target = metadata["target"]
-X, y = df.drop(columns=[target]), df[target]
-pred, proba = model.predict(X), model.predict_proba(X)[:, 1]
-metrics = {
-    "accuracy": float(accuracy_score(y, pred)),
-    "precision": float(precision_score(y, pred, zero_division=0)),
-    "recall": float(recall_score(y, pred, zero_division=0)),
-    "f1": float(f1_score(y, pred, zero_division=0)),
-    "roc_auc": float(roc_auc_score(y, proba)),
-}
-db_path = (ROOT / "mlflow.db").resolve()
-mlflow.set_tracking_uri(f"sqlite:///{db_path.as_posix()}")
-mlflow.set_experiment("credit-default-prediction")
-trusted_types = [
-    "imblearn.over_sampling._random_over_sampler.RandomOverSampler",
-    "imblearn.pipeline.Pipeline",
-    "numpy.dtype",
-    "sklearn.compose._column_transformer._RemainderColsList",
-    "sklearn.tree._tree.Tree",
-]
-with mlflow.start_run(run_name="dz1-random-forest-baseline") as run:
-    if isinstance(metadata.get("best_params"), dict):
-        mlflow.log_params({k: str(v) for k, v in metadata["best_params"].items()})
-    mlflow.log_param("model_type", metadata.get("model", "RandomForestClassifier"))
-    mlflow.log_param("dataset", metadata.get("dataset", "UCI Default of Credit Card Clients"))
-    mlflow.log_metrics(metrics)
-    if metadata.get("best_cv_roc_auc") is not None:
-        mlflow.log_metric("cv_roc_auc", float(metadata["best_cv_roc_auc"]))
-    mlflow.log_dict(metadata, "model_metadata.json")
-    mlflow.log_artifact(str(ART / "reference_data.csv"), artifact_path="data")
-    mlflow.log_artifact(str(TEST), artifact_path="data")
-    mlflow.sklearn.log_model(
-        sk_model=model,
-        name="credit_default_model",
-        skops_trusted_types=trusted_types,
-    )
-    print("MLflow run:", run.info.run_id)
-    print("Metrics:", metrics)
+
+MODEL_FILE = ROOT / "artifacts" / "credit_default_model.joblib"
+METADATA_FILE = ROOT / "artifacts" / "model_metadata.json"
+METRICS_FILE = ROOT / "reports" / "final_metrics.json"
+
+MLFLOW_DB = ROOT / "mlflow.db"
+TRACKING_URI = f"sqlite:///{MLFLOW_DB.as_posix()}"
+
+EXPERIMENT_NAME = "Credit-Default-Prediction"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(levelname)s | %(message)s"
+)
+logger = logging.getLogger(__name__)
+
+
+def load_json(path: Path) -> dict:
+    if not path.exists():
+        raise FileNotFoundError(f"Required file not found: {path}")
+
+    with path.open("r", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def main():
+    if not MODEL_FILE.exists():
+        raise FileNotFoundError(MODEL_FILE)
+
+    metadata = load_json(METADATA_FILE)
+    metrics = load_json(METRICS_FILE)
+
+    mlflow.set_tracking_uri(TRACKING_URI)
+    mlflow.set_experiment(EXPERIMENT_NAME)
+
+    with mlflow.start_run(
+        run_name="dz1-random-forest-final-evaluation"
+    ) as run:
+
+        params = {
+            "model_name": metadata.get(
+                "model_name",
+                "dz1-random-forest"
+            ),
+            "model_version": metadata.get(
+                "model_version",
+                metadata.get("version", "original")
+            ),
+            "algorithm": metadata.get(
+                "algorithm",
+                "RandomForestClassifier"
+            ),
+            "dataset": "UCI Default of Credit Card Clients",
+            "evaluation_samples": metrics.get("samples", 0),
+            "feature_count": metrics.get("features", 23),
+            "evaluation_type": "final_holdout"
+        }
+
+        # MLflow parameters must be scalar values.
+        mlflow.log_params({
+            key: str(value)
+            for key, value in params.items()
+            if value is not None
+        })
+
+        metric_names = [
+            "accuracy",
+            "precision",
+            "recall",
+            "f1",
+            "roc_auc"
+        ]
+
+        valid_metrics = {}
+
+        for name in metric_names:
+            value = metrics.get(name)
+
+            if value is not None:
+                valid_metrics[name] = float(value)
+
+        if valid_metrics:
+            mlflow.log_metrics(valid_metrics)
+
+        mlflow.set_tags({
+            "project": "Credit_Default_MLOps",
+            "model_origin": "Homework 1",
+            "model_role": "production_baseline",
+            "training_type": "original_model",
+            "evaluation_status": "completed"
+        })
+
+        mlflow.log_artifact(str(MODEL_FILE))
+        mlflow.log_artifact(str(METADATA_FILE))
+        mlflow.log_artifact(str(METRICS_FILE))
+
+        logger.info("MLflow run successfully recorded.")
+        logger.info("Run ID: %s", run.info.run_id)
+        logger.info("Experiment: %s", EXPERIMENT_NAME)
+        logger.info("Tracking URI: %s", TRACKING_URI)
+        logger.info("Metrics: %s", valid_metrics)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,55 @@
+schema: '2.0'
+stages:
+  restore_artifacts:
+    cmd: python scripts/restore_artifacts.py
+    deps:
+    - path: recovery
+      hash: md5
+      md5: f17143cca6baba40c5412972a855f733.dir
+      size: 11460022
+      nfiles: 4
+    - path: scripts/restore_artifacts.py
+      hash: md5
+      md5: ad9f35f012a4b3b3114e02e4c980163a
+      size: 962
+    outs:
+    - path: artifacts/credit_default_model.joblib
+      hash: md5
+      md5: 215d1fd88c41749df691f6c43c4bb93f
+      size: 8688903
+    - path: artifacts/model_metadata.json
+      hash: md5
+      md5: eb88871cc75866997aba20cdc1830be2
+      size: 825
+    - path: artifacts/reference_data.csv
+      hash: md5
+      md5: 5ff219ead495b82b4c66e6c9caddc9fb
+      size: 2206251
+    - path: data/processed/test_data.csv
+      hash: md5
+      md5: a394f44ab2ea968118be9c638d5964d6
+      size: 564043
+  evaluate:
+    cmd: python scripts/evaluate.py
+    deps:
+    - path: artifacts/credit_default_model.joblib
+      hash: md5
+      md5: 215d1fd88c41749df691f6c43c4bb93f
+      size: 8688903
+    - path: artifacts/model_metadata.json
+      hash: md5
+      md5: eb88871cc75866997aba20cdc1830be2
+      size: 825
+    - path: data/processed/test_data.csv
+      hash: md5
+      md5: a394f44ab2ea968118be9c638d5964d6
+      size: 564043
+    - path: scripts/evaluate.py
+      hash: md5
+      md5: b4e21593f16b3f98875591a77d748afc
+      size: 5022
+    outs:
+    - path: reports/final_metrics.json
+      hash: md5
+      md5: aa286fc0c708c57fbbe376568aba0a03
+      size: 1402
